@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kural: voice wage ledger</title>
+<style>
+:root{--bg:#f4f7f5;--fg:#12261f;--mut:#5a6a62;--card:#fff;--br:#dbe5df;--ac:#0f6b5b;--live:#c93d22;--red:#b3261e;--grn:#0b7a43;--bub:#e4f2ec;--me:#dbe8ff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1815;--fg:#e8f1ec;--mut:#9db0a6;--card:#16241f;--br:#2b3d35;--ac:#1b8a75;--live:#ff7a5c;--red:#ff8a80;--grn:#5fd18a;--bub:#1d3029;--me:#22344f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.5 "Noto Sans Tamil","Noto Sans Devanagari",system-ui,sans-serif}
+button,select,input{font:inherit;padding:10px 14px;border-radius:12px;border:1px solid var(--br);background:var(--card);color:var(--fg)}
+button{cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;background:var(--ac);color:#fff}
+.top h1{font-size:24px;margin:0;line-height:1.2}.top .sub{margin:0;font-size:13px;opacity:.92;line-height:1.3}
+.top select{max-width:44%;padding:8px 10px}
+main{max-width:620px;margin:0 auto;padding:14px 16px 170px}
+h2{font-size:20px;margin:20px 0 4px}
+.tot{background:var(--card);border:1px solid var(--br);border-radius:16px;padding:16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tot b{font-size:32px;color:var(--red)}
+.lc{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--br);border-radius:16px;padding:12px;margin:10px 0}
+.av{width:46px;height:46px;border-radius:50%;background:var(--bub);display:grid;place-items:center;font-weight:700;color:var(--ac);flex:none}
+.mid{flex:1;min-width:0}.nm{font-weight:700}.meta{color:var(--mut);font-size:14px}
+.amt{text-align:right;font-weight:800;font-size:22px}.amt small{display:block;font-weight:500;font-size:13px;color:var(--mut)}
+.red{color:var(--red)}.grn{color:var(--grn)}
+#log{display:flex;flex-direction:column;gap:8px;margin:16px 0}
+.b{max-width:86%;padding:10px 13px;border-radius:18px;scroll-margin-bottom:150px}
+.kb{background:var(--bub);align-self:flex-start;border-bottom-left-radius:4px}
+.mb{background:var(--me);align-self:flex-end;border-bottom-right-radius:4px;font-weight:600}
+.b .e{display:block;color:var(--mut);font-size:14px;font-weight:400}
+.card{background:var(--card);border:1px solid var(--br);border-radius:16px;padding:14px;margin:14px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+summary{cursor:pointer;font-weight:600}
+label{display:block;margin:8px 0 4px;font-size:15px;color:var(--mut)}
+label.chk{display:flex;gap:8px;align-items:center;margin:12px 0}
+input[type=checkbox]{width:22px;height:22px;padding:0}
+.note{color:var(--mut);font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--br);padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+.bar>*{max-width:620px;margin-left:auto;margin-right:auto}
+#st{min-height:1.4em;text-align:center;color:var(--mut);font-size:15px;margin-bottom:6px}
+#call{display:flex;width:100%;align-items:center;justify-content:center;gap:10px;padding:18px;font-size:21px;font-weight:700;background:var(--ac);color:#fff;border:0;border-radius:40px}
+#call svg{width:26px;height:26px;fill:currentColor;flex:none}
+#call.live{background:var(--live);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(201,61,34,.5)}100%{box-shadow:0 0 0 18px rgba(201,61,34,0)}}
+@media(prefers-reduced-motion:reduce){#call.live{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+<div><h1 data-i="title">Kural</h1><p class="sub" data-i="sub"></p></div>
+<select id="lang" aria-label="Language"><option value="ta">தமிழ் (Tamil)</option><option value="hi">हिन्दी (Hindi)</option><option value="en">English</option></select>
+</header>
+<main>
+<section class="tot"><span data-i="totl">Total still owed</span><b id="tot">₹0</b></section>
+<h2 data-i="led">Ledger</h2>
+<div id="led"></div>
+<div id="log" aria-live="polite"></div>
+<details id="fb" class="card">
+  <summary data-i="fbsum">Too noisy, or can’t speak or hear? Type or tap instead</summary>
+  <label for="tx" data-i="typelbl">Type what you would say</label>
+  <div class="row"><input id="tx" style="flex:1;min-width:0" placeholder="Today I worked a full day with Suresh, he gave 200"><button id="send" data-i="send">Send</button></div>
+  <div class="row" style="margin-top:8px"><button id="yes" data-i="yes">Yes</button><button id="no" data-i="no">No</button></div>
+  <hr style="border:0;border-top:1px solid var(--br);margin:16px 0">
+  <b data-i="tap">Tap entry (no voice)</b>
+  <label for="fn" data-i="fn">Contractor name</label><input id="fn">
+  <label for="fh" data-i="fh">Day</label><select id="fh"><option value="0" data-i="full">Full day</option><option value="1" data-i="half">Half day</option></select>
+  <label for="fa" data-i="fa">Paid today (₹)</label><input id="fa" type="number" inputmode="numeric" min="0" value="0">
+  <label for="fw" data-i="fw">Daily wage (₹), only for a new contractor</label><input id="fw" type="number" inputmode="numeric" min="0">
+  <div style="margin-top:10px"><button id="fs" data-i="fs">Save entry</button></div>
+</details>
+<label class="chk"><input type="checkbox" id="helper"> <span data-i="helper">Helper is recording</span></label>
+<p class="note" data-i="note"></p>
+<button id="reset" data-i="reset">Reset all data</button>
+</main>
+<div class="bar"><div id="st" role="status" aria-live="polite"></div><button id="call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg><span id="cl"></span></button></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let db={c:{}};
+try{db=JSON.parse(localStorage.getItem('kural'))||db}catch(e){}
+const store=()=>{try{localStorage.setItem('kural',JSON.stringify(db))}catch(e){}};
+
+/* Messages: each returns [spoken text, English caption] */
+const M={
+en:{c:'en-IN',
+ greet:()=>['Hello. What is today’s account?'],
+ name:()=>['Whose work was it?'],
+ amt:()=>['How much did they give you? Say zero if nothing.'],
+ wage:()=>['What daily wage was agreed?'],
+ conf:(n,h,a)=>[`${n}, ${h?'half day':'full day'}, ${a} rupees paid. Is that right?`],
+ saved:()=>['Saved.'],
+ retry:()=>['I did not catch that. Please say it slowly again.'],
+ redo:()=>['Okay, say it again.'],
+ owe:(n,d,o)=>[`${n}: ${d} days worked, ${o} rupees still owed.`],
+ none:()=>['No record found for that name.']},
+ta:{c:'ta-IN',
+ greet:()=>['வணக்கம். இன்னைக்கு என்ன கணக்கு?','Hello. What’s today’s account?'],
+ name:()=>['யார்கிட்ட வேலை பார்த்தீங்க?','Whose work was it?'],
+ amt:()=>['எவ்வளவு கொடுத்தாங்க? இல்லன்னா பூஜ்யம்னு சொல்லுங்க.','How much did they give? Say zero if nothing.'],
+ wage:()=>['ஒரு நாளுக்கு எவ்வளவு பேசினீங்க?','What daily wage was agreed?'],
+ conf:(n,h,a)=>[`${n}, ${h?'பாதி நாள்':'முழு நாள்'}, ${a} ரூபாய் கொடுத்தாங்க. சரியா?`,`${n}, ${h?'half day':'full day'}, ${a} rupees paid. Is that right?`],
+ saved:()=>['சேமிச்சுட்டேன்.','Saved.'],
+ retry:()=>['கேட்கல. மெதுவா திரும்பச் சொல்லுங்க.','I did not catch that. Please say it slowly again.'],
+ redo:()=>['சரி, திரும்பச் சொல்லுங்க.','Okay, say it again.'],
+ owe:(n,d,o)=>[`${n}: ${d} நாள் வேலை, ${o} ரூபாய் பாக்கி.`,`${n}: ${d} days worked, ${o} rupees still owed.`],
+ none:()=>['அந்தப் பேர்ல பதிவு இல்ல.','No record found for that name.']},
+hi:{c:'hi-IN',
+ greet:()=>['नमस्ते। आज का हिसाब बताइए।','Hello. What is today’s account?'],
+ name:()=>['किसके साथ काम किया?','Whose work was it?'],
+ amt:()=>['कितने रुपये मिले? नहीं मिले तो शून्य बोलिए।','How much did they give? Say zero if nothing.'],
+ wage:()=>['एक दिन की मज़दूरी कितनी तय हुई थी?','What daily wage was agreed?'],
+ conf:(n,h,a)=>[`${n}, ${h?'आधा दिन':'पूरा दिन'}, ${a} रुपये मिले। सही है?`,`${n}, ${h?'half day':'full day'}, ${a} rupees paid. Is that right?`],
+ saved:()=>['सेव हो गया।','Saved.'],
+ retry:()=>['सुनाई नहीं दिया। धीरे से फिर बोलिए।','I did not catch that. Please say it slowly again.'],
+ redo:()=>['ठीक है, फिर से बोलिए।','Okay, say it again.'],
+ owe:(n,d,o)=>[`${n}: ${d} दिन काम, ${o} रुपये बाकी हैं।`,`${n}: ${d} days worked, ${o} rupees still owed.`],
+ none:()=>['इस नाम का हिसाब नहीं मिला।','No record found for that name.']}
+};
+
+/* Parsing helpers */
+const HALF=/half|பாதி|आधा|aadha|adha|paadhi/i;
+const QRY=/owe|balance|baaki|bakki|pakki|பாக்கி|தரணும்|கொடுக்கணும்|बाकी/i;
+const YES=/\b(yes|yeah|ok|okay|correct|right|haan|han|sahi|theek|aam|ama|aama|sari|seri)\b|ஆமா|ஆம்|சரி|हाँ|हां|सही|ठीक/i;
+const NO=/\b(no|nahi|nahin|illa|illai|venda)\b|இல்ல|இல்லை|வேண்டாம்|नहीं|गलत/i;
+const TITLES=/maistri|mestri|contractor|thekedar|மேஸ்திரி|ஒப்பந்ததாரர்|ठेकेदार|मिस्त्री/gi;
+const ZERO=/zero|none|பூஜ்ய|शून्य|illai|இல்ல|nahi|नहीं/i;
+const W=[
+ [/thousand|ஆயிரம்|aayiram|हज़ार|हजार|hazaar/i,1000],
+ [/nine hundred|தொள்ளாயிரம்|नौ सौ|nau sau/i,900],
+ [/eight hundred|எண்ணூறு|ennooru|आठ सौ|aath sau/i,800],
+ [/seven hundred|எழுநூறு|ezhunooru|सात सौ|saat sau/i,700],
+ [/six hundred|அறுநூறு|arunooru|छह सौ|chhe sau/i,600],
+ [/five hundred|ஐநூறு|ainooru|पांच सौ|पाँच सौ|paanch sau/i,500],
+ [/four hundred|நானூறு|naanooru|चार सौ|chaar sau/i,400],
+ [/three hundred|முன்னூறு|munnooru|तीन सौ|teen sau/i,300],
+ [/two hundred|இருநூறு|irunooru|दो सौ|do sau/i,200],
+ [/hundred|நூறு|nooru|सौ|\bsau\b/i,100]
+];
+function num(t,zeroOk){
+  let m=t.match(/(\d+)\s*(?:ரூபாய்|ரூ|rupees?|rs\.?|₹|रुपय[ेा]|रुपए)/i)||t.match(/(?:₹|rs\.?)\s*(\d+)/i);
+  if(m)return +m[1];
+  const all=t.match(/\d+/g);
+  if(all)return +all[all.length-1];
+  for(const [r,v] of W)if(r.test(t))return v;
+  if(zeroOk&&ZERO.test(t))return 0;
+  return null;
+}
+function findName(t){
+  const l=t.toLowerCase();
+  for(const n of Object.keys(db.c)){
+    const nl=n.toLowerCase();
+    if(l.includes(nl)||(nl.length>=4&&l.includes(nl.slice(0,4))))return n;
+  }
+  return null;
+}
+function cleanName(t){
+  let s=t.replace(TITLES,' ').replace(/[^\p{L}\p{M}\p{N} ]/gu,' ').replace(/\s+/g,' ').trim();
+  if(!s)s=t.trim();
+  return s.charAt(0).toUpperCase()+s.slice(1);
+}
+
+/* Interface text per language */
+const UI={
+en:{title:'Kural',totl:'Total still owed',sub:'Say what happened at work. Kural keeps the account.',lang:'Language',helper:'Helper is recording',start:'Start talking',listening:'Listening… tap to stop',
+ fbsum:'Too noisy, or can’t speak or hear? Type or tap instead',typelbl:'Type what you would say',ph:'Today I worked a full day with Suresh, he gave 200',send:'Send',yes:'Yes',no:'No',
+ tap:'Tap entry (no voice)',fn:'Contractor name',fh:'Day',full:'Full day',half:'Half day',fa:'Paid today (₹)',fw:'Daily wage (₹), only for a new contractor',fs:'Save entry',
+ led:'Ledger',thc:'Contractor',thd:'Days',thw:'Wage',thp:'Paid',tho:'Owed',empty:'No entries yet. Tap “Start talking”.',
+ note:'Everything is saved only in this browser. This is a personal record, not legal proof, and it does not move any money.',reset:'Reset all data',confirm:'Delete all saved entries?',
+ stopped:'Stopped.',saved:'Saved.',listen:'Listening…',nosr:'This browser has no speech recognition. Use Chrome, or type below.',blocked:'Microphone is blocked. Allow it, or type below.',
+ trouble:'Having trouble hearing. You can type or tap below.',needname:'Enter the contractor name.',needwage:'Enter the daily wage for a new contractor.'},
+ta:{title:'குரல்',totl:'மொத்த பாக்கி',sub:'வேலையில் என்ன நடந்தது என்று சொல்லுங்கள். குரல் கணக்கை எழுதி வைக்கும்.',lang:'மொழி',helper:'உதவி செய்பவர் பதிவு செய்கிறார்',start:'பேசத் தொடங்குங்கள்',listening:'கேட்கிறேன்… நிறுத்த தொடுங்கள்',
+ fbsum:'சத்தமா இருக்கா, அல்லது பேச/கேட்க முடியலையா? தட்டச்சு செய்யுங்கள் அல்லது தொடுங்கள்',typelbl:'நீங்கள் சொல்வதை தட்டச்சு செய்யுங்கள்',ph:'இன்னைக்கு சுரேஷ்கிட்ட ஒரு நாள் வேலை, 200 கொடுத்தாரு',send:'அனுப்பு',yes:'ஆமா',no:'இல்லை',
+ tap:'தொட்டு பதிவு செய்யுங்கள் (குரல் இல்லாமல்)',fn:'மேஸ்திரி / ஒப்பந்ததாரர் பெயர்',fh:'நாள்',full:'முழு நாள்',half:'பாதி நாள்',fa:'இன்று கொடுத்தது (₹)',fw:'ஒரு நாள் கூலி (₹), புதிய ஆளுக்கு மட்டும்',fs:'பதிவைச் சேமி',
+ led:'கணக்கு',thc:'பெயர்',thd:'நாள்',thw:'கூலி',thp:'கொடுத்தது',tho:'பாக்கி',empty:'இன்னும் பதிவு இல்லை. “பேசத் தொடங்குங்கள்” என்பதைத் தொடுங்கள்.',
+ note:'எல்லாம் இந்த உலாவியில் மட்டும் சேமிக்கப்படும். இது உங்கள் சொந்தப் பதிவு, சட்டப்பூர்வ ஆதாரம் இல்லை, பணம் எதுவும் அனுப்பாது.',reset:'எல்லா தகவலையும் அழி',confirm:'சேமித்த எல்லா பதிவுகளையும் அழிக்கவா?',
+ stopped:'நிறுத்தியாச்சு.',saved:'சேமிச்சுட்டேன்.',listen:'கேட்கிறேன்…',nosr:'இந்த உலாவியில் குரல் அறிதல் இல்லை. Chrome பயன்படுத்துங்கள் அல்லது கீழே தட்டச்சு செய்யுங்கள்.',blocked:'மைக் தடுக்கப்பட்டிருக்கு. அனுமதியுங்கள் அல்லது கீழே தட்டச்சு செய்யுங்கள்.',
+ trouble:'கேட்பதில் சிரமம். கீழே தட்டச்சு செய்யலாம் அல்லது தொடலாம்.',needname:'பெயரை உள்ளிடுங்கள்.',needwage:'புதிய ஆளுக்கு ஒரு நாள் கூலியை உள்ளிடுங்கள்.'},
+hi:{title:'कुरल',totl:'कुल बाकी',sub:'काम पर क्या हुआ, बोलिए। कुरल हिसाब रखेगा।',lang:'भाषा',helper:'मददगार रिकॉर्ड कर रहा है',start:'बोलना शुरू करें',listening:'सुन रहा हूँ… रोकने के लिए दबाएँ',
+ fbsum:'शोर ज़्यादा है, या बोल/सुन नहीं सकते? टाइप करें या दबाएँ',typelbl:'जो बोलते, वह टाइप करें',ph:'आज सुरेश के साथ पूरा दिन काम, 200 मिले',send:'भेजें',yes:'हाँ',no:'नहीं',
+ tap:'दबाकर एंट्री करें (बिना आवाज़)',fn:'ठेकेदार का नाम',fh:'दिन',full:'पूरा दिन',half:'आधा दिन',fa:'आज मिला (₹)',fw:'दिन की मज़दूरी (₹), सिर्फ़ नए ठेकेदार के लिए',fs:'एंट्री सेव करें',
+ led:'हिसाब',thc:'ठेकेदार',thd:'दिन',thw:'मज़दूरी',thp:'मिला',tho:'बाकी',empty:'अभी कोई एंट्री नहीं। “बोलना शुरू करें” दबाएँ।',
+ note:'सब कुछ सिर्फ़ इसी ब्राउज़र में सेव होता है। यह आपका अपना रिकॉर्ड है, कानूनी सबूत नहीं, और इससे कोई पैसा नहीं जाता।',reset:'सारा डेटा मिटाएँ',confirm:'सारी सेव की हुई एंट्री मिटाएँ?',
+ stopped:'रोक दिया।',saved:'सेव हो गया।',listen:'सुन रहा हूँ…',nosr:'इस ब्राउज़र में आवाज़ पहचान नहीं है। Chrome इस्तेमाल करें या नीचे टाइप करें।',blocked:'माइक बंद है। अनुमति दें या नीचे टाइप करें।',
+ trouble:'सुनने में दिक्कत है। नीचे टाइप करें या दबाएँ।',needname:'नाम लिखें।',needwage:'नए ठेकेदार की दिन की मज़दूरी लिखें।'}
+};
+const t=k=>UI[lang][k];
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll('[data-i]').forEach(e=>e.textContent=t(e.dataset.i));
+  $('tx').placeholder=t('ph');
+  $('cl').textContent=t($('call').classList.contains('live')?'listening':'start');
+  document.title=t('title');
+  render();
+}
+
+/* Ledger */
+const stats=n=>{
+  const c=db.c[n];
+  const days=c.e.reduce((s,x)=>s+(x.h?0.5:1),0);
+  const paid=c.e.reduce((s,x)=>s+x.a,0);
+  return {days,paid,owed:days*c.w-paid};
+};
+function render(){
+  const ks=Object.keys(db.c);let tot=0;
+  if(!ks.length){$('led').innerHTML='<p class="note">'+esc(t('empty'))+'</p>';$('tot').textContent='₹0';return}
+  $('led').innerHTML=ks.map(n=>{
+    const s=stats(n),o=Math.max(s.owed,0);tot+=o;
+    return `<div class="lc"><div class="av">${esc([...n][0]||'?')}</div><div class="mid"><div class="nm">${esc(n)}</div><div class="meta">${s.days} ${t('thd')} · ${t('thw')} ₹${db.c[n].w} · ${t('thp')} ₹${s.paid}</div></div><div class="amt ${o>0?'red':'grn'}">₹${o}<small>${t('tho')}</small></div></div>`;
+  }).join('');
+  $('tot').textContent='₹'+tot;
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function save(n,h,a,w){
+  if(!db.c[n])db.c[n]={w:w,e:[]};
+  db.c[n].e.push({d:new Date().toISOString().slice(0,10),h:h,a:a,by:$('helper').checked?'helper':'self'});
+  store();render();
+}
+
+/* Conversation */
+let lang='ta',step='entry',draft={},fails=0,micMode=false,rec=null;
+const st=t=>$('st').textContent=t;
+function log(cls,main,sub){
+  const d=document.createElement('div');d.className='b '+(cls==='me'?'mb':'kb');
+  d.innerHTML=esc(main)+(sub?`<span class="e">${esc(sub)}</span>`:'');
+  $('log').appendChild(d);d.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function speak(text,then){
+  let done=false;const go=()=>{if(!done){done=true;then&&then()}};
+  if(!('speechSynthesis' in window)){go();return}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);u.lang=M[lang].c;u.rate=.85;
+  u.onend=go;u.onerror=go;
+  setTimeout(go,3000+text.length*110);
+  speechSynthesis.speak(u);
+}
+function say(key,args,cb){
+  const [a,b]=M[lang][key](...(args||[]));
+  log('k',a,b);
+  speak(a,cb);
+}
+const live=on=>{$('call').classList.toggle('live',on);$('cl').textContent=on?t('listening'):t('start')};
+function stopRec(){try{rec&&rec.abort()}catch(e){}rec=null;live(false)}
+function showFB(){$('fb').open=true}
+function listen(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){st(t('nosr'));showFB();return}
+  stopRec();
+  rec=new SR();rec.lang=M[lang].c;rec.interimResults=false;rec.maxAlternatives=1;
+  let got=false;
+  rec.onresult=e=>{got=true;handle(e.results[0][0].transcript)};
+  rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){got=true;st(t('blocked'));showFB()}};
+  rec.onend=()=>{live(false);if($('st').textContent===t('listen'))st('');if(!got)fail()};
+  live(true);st(t('listen'));
+  try{rec.start()}catch(e){}
+}
+function fail(){
+  fails++;
+  if(fails>=2){showFB();st(t('trouble'))}
+  if(fails<3&&micMode)say('retry',[],listen);
+}
+const next=cb=>{
+  const go=cb||(micMode?listen:null);
+  if(!draft.name){step='name';say('name',[],go)}
+  else if(draft.amount==null){step='amt';say('amt',[],go)}
+  else if(!db.c[draft.name]&&!draft.wage){step='wage';say('wage',[],go)}
+  else{step='conf';say('conf',[draft.name,draft.half,draft.amount],go)}
+};
+function handle(t){
+  fails=0;t=t.trim();if(!t)return;
+  log('me',t);
+  if(step==='conf'){
+    if(NO.test(t)){step='entry';draft={};say('redo',[],micMode?listen:null);return}
+    if(YES.test(t)){
+      save(draft.name,draft.half,draft.amount,db.c[draft.name]?db.c[draft.name].w:draft.wage);
+      step='entry';draft={};st(t('saved'));say('saved');return
+    }
+    say('retry',[],micMode?listen:null);return
+  }
+  if(step==='name'){draft.name=findName(t)||cleanName(t);return next()}
+  if(step==='amt'){
+    const a=num(t,true);
+    if(a==null){say('retry',[],micMode?listen:null);return}
+    draft.amount=a;return next();
+  }
+  if(step==='wage'){
+    const w=num(t,false);
+    if(!w){say('retry',[],micMode?listen:null);return}
+    draft.wage=w;return next();
+  }
+  /* step === 'entry' */
+  if(QRY.test(t)){
+    const ks=Object.keys(db.c);
+    const n=findName(t)||(ks.length===1?ks[0]:null);
+    if(!n){say('none');st('');return}
+    const s=stats(n);say('owe',[n,s.days,Math.max(s.owed,0)]);st('');return;
+  }
+  draft={half:HALF.test(t),name:findName(t),amount:num(t,false)};
+  next();
+}
+
+/* Wiring */
+$('call').onclick=()=>{
+  if($('call').classList.contains('live')){stopRec();speechSynthesis&&speechSynthesis.cancel();st(t('stopped'));micMode=false;return}
+  micMode=true;fails=0;step='entry';draft={};
+  say('greet',[],listen);
+};
+$('lang').onchange=e=>{lang=e.target.value;stopRec();try{speechSynthesis.cancel()}catch(x){}step='entry';draft={};st('');applyLang()};
+const sendTyped=()=>{micMode=false;const v=$('tx').value;$('tx').value='';handle(v)};
+$('send').onclick=sendTyped;
+$('tx').onkeydown=e=>{if(e.key==='Enter')sendTyped()};
+$('yes').onclick=()=>{micMode=false;handle(lang==='en'?'yes':lang==='ta'?'சரி':'हाँ')};
+$('no').onclick=()=>{micMode=false;handle(lang==='en'?'no':lang==='ta'?'இல்லை':'नहीं')};
+$('fs').onclick=()=>{
+  const n=cleanName($('fn').value);
+  if(!$('fn').value.trim()){st(t('needname'));return}
+  const w=+$('fw').value;
+  if(!db.c[n]&&!w){st(t('needwage'));return}
+  save(n,$('fh').value==='1',+$('fa').value||0,w);
+  log('me',t('tap')+': '+n);st(t('saved'));
+  $('fn').value='';$('fa').value=0;$('fw').value='';
+};
+$('reset').onclick=()=>{if(confirm(t('confirm'))){db={c:{}};store();render();$('log').innerHTML='';st('')}};
+$('lang').value=lang;applyLang();
+</script>
+</body>
+</html>
